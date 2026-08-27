@@ -20,6 +20,7 @@ API_HASH = os.environ.get("API_HASH", "")
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 CHANNEL_ID = int(os.environ.get("CHANNEL_ID", 0))
 PHONE_NUMBER = os.environ.get("PHONE_NUMBER", "+584123889230")
+SESSION_STRING = os.environ.get("SESSION_STRING", "")
 
 print("=" * 60)
 print("🚀 INICIANDO BOT EN RAILWAY")
@@ -29,15 +30,17 @@ print(f"🔑 API_HASH: {'*' * 10 if API_HASH else '❌ FALTA'}")
 print(f"🤖 BOT_TOKEN: {'*' * 10 if BOT_TOKEN else '❌ FALTA'}")
 print(f"📢 CHANNEL_ID: {CHANNEL_ID}")
 print(f"📞 PHONE_NUMBER: {PHONE_NUMBER}")
+print(f"🔐 SESSION_STRING: {'✅ CONFIGURADA' if SESSION_STRING else '❌ FALTA'}")
 print("=" * 60)
 
 # Validar variables
-if not API_ID or not API_HASH or not BOT_TOKEN or not CHANNEL_ID:
+if not API_ID or not API_HASH or not BOT_TOKEN or not CHANNEL_ID or not SESSION_STRING:
     print("❌ ERROR: Faltan variables de entorno. Revisa:")
     print("  - API_ID")
     print("  - API_HASH")
     print("  - BOT_TOKEN")
     print("  - CHANNEL_ID")
+    print("  - SESSION_STRING (¡IMPORTANTE!)")
     print("\n⚠️ El bot se detendrá en 10 segundos...")
     time.sleep(10)
     exit(1)
@@ -59,8 +62,13 @@ bot = telebot.TeleBot(BOT_TOKEN)
 # Caché para evitar duplicados
 PROCESSED_CARD_NUMBERS = collections.deque(maxlen=1000)
 
-# Cliente Telethon
-client = TelegramClient("extras", API_ID, API_HASH)
+# Cliente Telethon con SESSION_STRING
+try:
+    client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
+except:
+    from telethon.sessions import StringSession
+    client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
+
 aiohttp_session = None
 
 # Control de velocidad
@@ -289,7 +297,7 @@ async def handler(event):
         print(f"❌ ERROR AL PUBLICAR: {e}")
 
 # ============================================================
-# MAIN - CON KEEP ALIVE
+# MAIN - CON SESSION_STRING
 # ============================================================
 async def main():
     global aiohttp_session, last_publication_time, KEEP_ALIVE
@@ -298,7 +306,7 @@ async def main():
     last_publication_time = time.monotonic()
 
     print("\n" + "=" * 60)
-    print("🔄 INICIANDO CLIENTE TELETHON...")
+    print("🔄 INICIANDO CLIENTE TELETHON CON SESSION_STRING...")
     print("=" * 60)
 
     # Iniciar el bot de Telebot en un hilo separado
@@ -318,8 +326,14 @@ async def main():
     print("💓 Heartbeat iniciado")
 
     try:
-        await client.start(phone=PHONE_NUMBER)
-        print("✅ Cliente Telethon conectado!")
+        # Conectar con SESSION_STRING (NO pide código)
+        await client.start()
+        print("✅ Cliente Telethon conectado con SESSION_STRING!")
+        
+        # Verificar que la sesión es válida
+        me = await client.get_me()
+        print(f"👤 Conectado como: {me.first_name} (@{me.username})")
+        
         print("👂 Escuchando mensajes en todos los chats...")
         print("=" * 60)
         
@@ -342,14 +356,12 @@ async def main():
                 print("🔄 Intentando reconectar en 5 segundos...")
                 await asyncio.sleep(5)
                 try:
-                    await client.start(phone=PHONE_NUMBER)
+                    await client.start()
                     print("✅ Reconectado!")
                 except Exception as reconnect_error:
                     print(f"❌ Error reconectando: {reconnect_error}")
                     await asyncio.sleep(10)
 
-    except PhoneNumberBannedError:
-        print("❌ Número baneado. Revisa tu cuenta.")
     except Exception as e:
         print(f"❌ Error inesperado: {e}")
         import traceback
