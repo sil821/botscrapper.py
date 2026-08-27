@@ -236,7 +236,7 @@ async def handler(event):
     # ============================================================
     # 📝 CONSTRUIR MENSAJE CON PLANTILLA ACTUALIZADA
     # ============================================================
-    custom_message = f"""✸  𝗖𝗛𝗘𝗥𝗥𝗬'𝗦 𝗦𝗖𝗥𝗔𝗣𝗣𝗘𝗥.  —  [#{cc[:6]}]
+    custom_message = f"""✸  𝗖𝗛𝗘𝗥𝗥𝗬'𝗦 𝗦𝗖𝗥𝗔𝗣𝗣𝗘𝗥.  —  [#B{cc[:6]}]
 
  ✿   𝗖𝗖  →  {card_info}
  ✿    𝗦𝗧𝗔𝗧𝗨𝗦  →  Approved ✅
