@@ -6,13 +6,14 @@ import asyncio
 import aiohttp
 import collections
 import datetime
+import threading
 from telethon.sync import TelegramClient, events
-from telethon.errors.rpcerrorlist import PhoneNumberBannedError, ChatAdminRequiredError
+from telethon.errors.rpcerrorlist import PhoneNumberBannedError
 from telebot.types import InlineKeyboardButton, InlineKeyboardMarkup
 import telebot
 
 # ============================================================
-# 🔧 VARIABLES DE ENTORNO
+# 🔧 VARIABLES DE ENTORNO (Railway)
 # ============================================================
 API_ID = int(os.environ.get("API_ID", 0))
 API_HASH = os.environ.get("API_HASH", "")
@@ -20,8 +21,25 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 CHANNEL_ID = int(os.environ.get("CHANNEL_ID", 0))
 PHONE_NUMBER = os.environ.get("PHONE_NUMBER", "+584123889230")
 
+print("=" * 60)
+print("🚀 INICIANDO BOT EN RAILWAY")
+print("=" * 60)
+print(f"📱 API_ID: {API_ID}")
+print(f"🔑 API_HASH: {'*' * 10 if API_HASH else '❌ FALTA'}")
+print(f"🤖 BOT_TOKEN: {'*' * 10 if BOT_TOKEN else '❌ FALTA'}")
+print(f"📢 CHANNEL_ID: {CHANNEL_ID}")
+print(f"📞 PHONE_NUMBER: {PHONE_NUMBER}")
+print("=" * 60)
+
+# Validar variables
 if not API_ID or not API_HASH or not BOT_TOKEN or not CHANNEL_ID:
-    print("❌ ERROR: Faltan variables de entorno.")
+    print("❌ ERROR: Faltan variables de entorno. Revisa:")
+    print("  - API_ID")
+    print("  - API_HASH")
+    print("  - BOT_TOKEN")
+    print("  - CHANNEL_ID")
+    print("\n⚠️ El bot se detendrá en 10 segundos...")
+    time.sleep(10)
     exit(1)
 
 # ============================================================
@@ -35,14 +53,32 @@ images_url = [
     'https://i.pinimg.com/736x/bb/95/bc/bb95bc1086d690e9be03b31e18d15a29.jpg'
 ]
 
+# Inicializar bot
 bot = telebot.TeleBot(BOT_TOKEN)
+
+# Caché para evitar duplicados
 PROCESSED_CARD_NUMBERS = collections.deque(maxlen=1000)
+
+# Cliente Telethon
 client = TelegramClient("extras", API_ID, API_HASH)
 aiohttp_session = None
 
+# Control de velocidad
 publication_lock = asyncio.Lock()
 last_publication_time = 0.0
 PUBLICATION_DELAY_SECONDS = 5
+
+# Variable para mantener el bot corriendo
+KEEP_ALIVE = True
+
+# ============================================================
+# FUNCIÓN PARA MANTENER EL BOT VIVO
+# ============================================================
+def keep_alive():
+    """Función que se ejecuta en un hilo para mantener el bot activo"""
+    while KEEP_ALIVE:
+        time.sleep(30)
+        print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] 💓 Heartbeat - Bot online")
 
 # ============================================================
 # FUNCIONES
@@ -87,96 +123,94 @@ def process_card_masking(card_info: str, match: re.Match, mask_type: int):
 @bot.message_handler(commands=['start'])
 def handle_start(message):
     bot.reply_to(message, 
-        "🤖 BOT ACTIVADO!\n\n"
+        "🤖 BOT ACTIVADO EN RAILWAY!\n\n"
+        "✅ Online 24/7\n"
         "📌 Escucho mensajes con formato:\n"
         "`NUMERO|MES|AÑO|CVV`\n\n"
         "📌 Ejemplo:\n"
         "`4532015112830366|12|26|123`\n\n"
-        "📌 Agregame a tus grupos y teclea /list para ver donde estoy"
+        "📌 Agregame a tus grupos y capturaré las CCs"
     )
 
-@bot.message_handler(commands=['list'])
-def handle_list(message):
-    """Muestra todos los chats donde el bot está activo"""
-    bot.reply_to(message, "📋 Lista de chats activos en construcción... Usa /scan para escanear todos los chats")
+@bot.message_handler(commands=['status'])
+def handle_status(message):
+    """Muestra el estado del bot"""
+    status_msg = (
+        "📊 ESTADO DEL BOT\n"
+        "=" * 30 + "\n"
+        f"✅ Online: {datetime.datetime.now().strftime('%H:%M:%S')}\n"
+        f"📦 Caché: {len(PROCESSED_CARD_NUMBERS)} tarjetas\n"
+        f"⏱️ Delay: {PUBLICATION_DELAY_SECONDS}s\n"
+        f"📢 Canal ID: {CHANNEL_ID}\n"
+        "=" * 30
+    )
+    bot.reply_to(message, status_msg)
 
-@bot.message_handler(commands=['scan'])
-def handle_scan(message):
-    """Solicita escanear todos los chats"""
-    bot.reply_to(message, "🔍 Escaneando todos los chats en busca de tarjetas... Revisa los logs de Railway")
-    print("🔍 ESCANEO MANUAL SOLICITADO - Revisando mensajes recientes...")
+@bot.message_handler(commands=['test'])
+def handle_test(message):
+    """Genera una tarjeta de prueba"""
+    test_card = f"4532015112830366|{random.randint(1,12):02d}|{random.randint(24,30)}|{random.randint(100,999)}"
+    bot.reply_to(message, 
+        f"🧪 TARJETA DE PRUEBA:\n\n"
+        f"`{test_card}`\n\n"
+        f"📌 Envía esto al canal para probar"
+    )
 
 # ============================================================
-# MANEJADOR DE EVENTOS DE TELETHON - VERSIÓN MEJORADA
+# MANEJADOR DE EVENTOS DE TELETHON
 # ============================================================
 @client.on(events.NewMessage())
 @client.on(events.MessageEdited())
 async def handler(event):
-    global last_publication_time
+    global last_publication_time, KEEP_ALIVE
 
     current_time_str = datetime.datetime.now().strftime("%H:%M:%S")
     
-    # ⭐ LOG DE CADA MENSAJE
-    print(f"\n{'='*50}")
-    print(f"[{current_time_str}] 📩 MENSAJE RECIBIDO")
-    print(f"{'='*50}")
+    # Log de cada mensaje
+    print(f"\n[{current_time_str}] 📩 Mensaje recibido")
 
     # Obtener información del chat
     try:
         chat = await event.get_chat()
-        chat_id = event.chat_id
         chat_title = chat.title if hasattr(chat, 'title') and chat.title else 'Chat Privado'
-        chat_type = 'Privado' if event.is_private else 'Grupo/Canal'
-        
-        print(f"📂 Chat: {chat_title}")
-        print(f"🆔 ID: {chat_id}")
-        print(f"📋 Tipo: {chat_type}")
-        print(f"👤 De: {event.sender_id}")
+        print(f"📂 Chat: {chat_title} (ID: {event.chat_id})")
         print(f"📝 Mensaje: {event.message.message[:100]}...")
-        
     except Exception as e:
-        print(f"⚠️ Error obteniendo chat: {e}")
-        chat_title = "Desconocido"
-        chat_id = event.chat_id
+        print(f"⚠️ Error: {e}")
 
-    # Verificar el formato de la tarjeta
+    # Verificar formato de tarjeta
     message_get = event.message.message.upper()
     regex = r'(\d{14,16})\|(\d{1,2})\|(\d{2,4})\|(\d{3,4})'
     match = re.search(regex, message_get)
 
     if not match:
-        print(f"❌ No es una tarjeta válida (formato incorrecto)")
-        print(f"   Esperado: NUMERO|MES|AÑO|CVV")
-        print(f"   Ejemplo: 4532015112830366|12|26|123")
         return
 
     cc = match.group(1)
-    print(f"✅ TARJETA DETECTADA: {cc}")
+    print(f"✅ Tarjeta detectada: {cc}")
 
     # Verificar duplicados
     if cc in PROCESSED_CARD_NUMBERS:
-        print(f"⏭️ Tarjeta {cc} YA PROCESADA (caché)")
+        print(f"⏭️ Tarjeta ya procesada")
         return
 
     PROCESSED_CARD_NUMBERS.append(cc)
-    print(f"💾 Tarjeta {cc} añadida a caché")
+    print(f"💾 Añadida a caché")
 
-    # Obtener información del BIN
+    # Obtener datos de la tarjeta
     mes = match.group(2)
     years = match.group(3)
     cvv = match.group(4)
     card_info = match.group(0)
 
+    # Obtener BIN
     print(f"🔍 Consultando BIN: {cc[:6]}")
-
     rs = {}
     try:
         async with aiohttp_session.get(f"https://bins.antipublic.cc/bins/{cc[:6]}") as resp:
             resp.raise_for_status()
             rs = await resp.json()
-        print(f"✅ BIN encontrado: {rs.get('bank', 'N/A')}")
-    except Exception as e:
-        print(f"⚠️ Error BIN: {e}")
+    except Exception:
         rs = {"brand": "N/A", "type": "N/A", "level": "N/A", "bank": "N/A", "country_name": "N/A", "country_flag": ""}
 
     brand = rs.get("brand", "N/A")
@@ -187,22 +221,20 @@ async def handler(event):
     flag = rs.get("country_flag", "")
 
     # Generar extras
-    print(f"🎨 Generando extras...")
     extra1, exp1_m, exp1_y = process_card_masking(card_info, match, 1)
     extra2, exp2_m, exp2_y = process_card_masking(card_info, match, 2)
     extra3, exp3_m, exp3_y = process_card_masking(card_info, match, 3)
 
+    # Fecha scam
     day_scam = str(random.randint(1, 28)).zfill(2)
     try:
         year_int = int(years)
-        if year_int < 100:
-            year_full = 2000 + year_int
-        else:
-            year_full = year_int
+        year_full = 2000 + year_int if year_int < 100 else year_int
     except:
         year_full = 2026
     scam_date = f"{day_scam} - {mes} - {year_full}"
 
+    # Construir mensaje
     custom_message = f"""✸  𝗖𝗛𝗘𝗥𝗥𝗬'𝗦 𝗦𝗖𝗥𝗔𝗣𝗣𝗘𝗥.  —  [#{cc[:6]}]
 
  ✿   𝗖𝗖  →  {card_info}
@@ -222,6 +254,7 @@ async def handler(event):
 ⇢  {extra3}|{exp3_m}|{exp3_y}|rnd
 """
 
+    # Botones
     keyboard = InlineKeyboardMarkup()
     keyboard.add(
         InlineKeyboardButton("𖥻 INFO", url="https://t.me/infocherrys"),
@@ -230,15 +263,14 @@ async def handler(event):
 
     image_url = random.choice(images_url)
 
-    print(f'📤 Publicando tarjeta {cc} de {types} en canal {CHANNEL_ID}')
+    print(f"📤 Publicando tarjeta en el canal...")
 
-    # PUBLICAR
+    # Publicar en el canal
     try:
         async with publication_lock:
             time_since_last = time.monotonic() - last_publication_time
             if time_since_last < PUBLICATION_DELAY_SECONDS:
                 sleep_needed = PUBLICATION_DELAY_SECONDS - time_since_last
-                print(f"⏳ Esperando {sleep_needed:.2f}s (rate limit)...")
                 await asyncio.sleep(sleep_needed)
 
             await asyncio.to_thread(
@@ -251,63 +283,71 @@ async def handler(event):
             )
 
             last_publication_time = time.monotonic()
-            print(f"✅✅✅ TARJETA {cc} PUBLICADA CON ÉXITO! ✅✅✅")
+            print(f"✅ TARJETA {cc} PUBLICADA CON ÉXITO!")
 
     except Exception as e:
-        print(f"❌❌❌ ERROR AL PUBLICAR: {e} ❌❌❌")
+        print(f"❌ ERROR AL PUBLICAR: {e}")
 
 # ============================================================
-# FUNCIÓN PARA LISTAR TODOS LOS CHATS
-# ============================================================
-async def list_all_chats():
-    """Lista todos los chats donde el usuario está"""
-    print("\n" + "="*60)
-    print("📋 LISTANDO TODOS LOS CHATS DISPONIBLES")
-    print("="*60)
-    
-    try:
-        dialogs = await client.get_dialogs()
-        print(f"✅ Encontrados {len(dialogs)} chats\n")
-        
-        for dialog in dialogs:
-            chat_type = "👤 Privado" if dialog.is_user else "👥 Grupo" if dialog.is_group else "📢 Canal"
-            print(f"{chat_type} | {dialog.name} | ID: {dialog.id} | {dialog.entity}")
-            
-    except Exception as e:
-        print(f"❌ Error listando chats: {e}")
-
-# ============================================================
-# MAIN
+# MAIN - CON KEEP ALIVE
 # ============================================================
 async def main():
-    global aiohttp_session, last_publication_time
+    global aiohttp_session, last_publication_time, KEEP_ALIVE
+    
     aiohttp_session = aiohttp.ClientSession()
     last_publication_time = time.monotonic()
 
-    # Iniciar bot de Telebot en hilo separado
+    print("\n" + "=" * 60)
+    print("🔄 INICIANDO CLIENTE TELETHON...")
+    print("=" * 60)
+
+    # Iniciar el bot de Telebot en un hilo separado
     def run_bot():
-        bot.infinity_polling()
-    
-    import threading
+        try:
+            print("🤖 Bot de Telebot iniciado")
+            bot.infinity_polling()
+        except Exception as e:
+            print(f"❌ Error en bot: {e}")
+
     thread = threading.Thread(target=run_bot, daemon=True)
     thread.start()
-    print("✅ Bot de Telebot iniciado")
+
+    # Iniciar hilo de keep alive
+    alive_thread = threading.Thread(target=keep_alive, daemon=True)
+    alive_thread.start()
+    print("💓 Heartbeat iniciado")
 
     try:
         await client.start(phone=PHONE_NUMBER)
         print("✅ Cliente Telethon conectado!")
+        print("👂 Escuchando mensajes en todos los chats...")
+        print("=" * 60)
         
-        # LISTAR TODOS LOS CHATS DISPONIBLES
-        await list_all_chats()
+        # Enviar mensaje de inicio al canal
+        try:
+            await client.send_message(
+                CHANNEL_ID, 
+                "✅ BOT ONLINE EN RAILWAY!\nHora: " + datetime.datetime.now().strftime("%H:%M:%S")
+            )
+            print(f"✅ Mensaje de inicio enviado al canal {CHANNEL_ID}")
+        except Exception as e:
+            print(f"⚠️ No se pudo enviar mensaje al canal: {e}")
         
-        print("\n" + "="*60)
-        print("👂 ESCUCHANDO MENSAJES EN TODOS LOS CHATS...")
-        print("📌 El bot capturará tarjetas con formato: CC|MM|YY|CVV")
-        print("📌 Revisa los logs para ver si detecta mensajes")
-        print("="*60)
-        
-        await client.run_until_disconnected()
-        
+        # Mantener el bot corriendo INDEFINIDAMENTE
+        while KEEP_ALIVE:
+            try:
+                await client.run_until_disconnected()
+            except Exception as e:
+                print(f"⚠️ Error en cliente: {e}")
+                print("🔄 Intentando reconectar en 5 segundos...")
+                await asyncio.sleep(5)
+                try:
+                    await client.start(phone=PHONE_NUMBER)
+                    print("✅ Reconectado!")
+                except Exception as reconnect_error:
+                    print(f"❌ Error reconectando: {reconnect_error}")
+                    await asyncio.sleep(10)
+
     except PhoneNumberBannedError:
         print("❌ Número baneado. Revisa tu cuenta.")
     except Exception as e:
@@ -320,5 +360,18 @@ async def main():
             print("Sesión aiohttp cerrada.")
 
 if __name__ == '__main__':
-    print("🚀 INICIANDO BOT...")
-    asyncio.run(main())
+    print("🚀 BOT INICIADO - MANTENIENDO ONLINE...")
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("⏹️ Bot detenido manualmente")
+    except Exception as e:
+        print(f"❌ Error fatal: {e}")
+        # Mantener el proceso vivo incluso con errores
+        while True:
+            print("🔄 Reiniciando bot en 10 segundos...")
+            time.sleep(10)
+            try:
+                asyncio.run(main())
+            except:
+                continue
