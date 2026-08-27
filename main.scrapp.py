@@ -10,6 +10,7 @@ import threading
 from telethon.sync import TelegramClient, events
 from telethon.errors.rpcerrorlist import PhoneNumberBannedError
 from telebot.types import InlineKeyboardButton, InlineKeyboardMarkup
+from telethon.sessions import StringSession
 import telebot
 
 # ============================================================
@@ -23,7 +24,7 @@ PHONE_NUMBER = os.environ.get("PHONE_NUMBER", "+584123889230")
 SESSION_STRING = os.environ.get("SESSION_STRING", "")
 
 print("=" * 60)
-print("🚀 INICIANDO BOT EN RAILWAY")
+print("🚀 INICIANDO CHERRY'S SCRAPPER EN RAILWAY")
 print("=" * 60)
 print(f"📱 API_ID: {API_ID}")
 print(f"🔑 API_HASH: {'*' * 10 if API_HASH else '❌ FALTA'}")
@@ -35,12 +36,7 @@ print("=" * 60)
 
 # Validar variables
 if not API_ID or not API_HASH or not BOT_TOKEN or not CHANNEL_ID or not SESSION_STRING:
-    print("❌ ERROR: Faltan variables de entorno. Revisa:")
-    print("  - API_ID")
-    print("  - API_HASH")
-    print("  - BOT_TOKEN")
-    print("  - CHANNEL_ID")
-    print("  - SESSION_STRING (¡IMPORTANTE!)")
+    print("❌ ERROR: Faltan variables de entorno.")
     print("\n⚠️ El bot se detendrá en 10 segundos...")
     time.sleep(10)
     exit(1)
@@ -49,11 +45,11 @@ if not API_ID or not API_HASH or not BOT_TOKEN or not CHANNEL_ID or not SESSION_
 # CONFIGURACIÓN
 # ============================================================
 images_url = [
-    'https://i.pinimg.com/736x/4c/e0/6f/4ce06fcebb0a04d909aa1576ec95873f.jpg',
-    'https://i.pinimg.com/736x/77/5c/cf/775ccf064684a7ea0f886b4a47fd23aa.jpg',
-    'https://i.pinimg.com/736x/06/55/9b/06559b97ced10e030c88b4028890f7d9.jpg',
-    'https://i.pinimg.com/736x/b9/03/8f/b9038fc97d38e0641750a6cad77dc1f8.jpg',
-    'https://i.pinimg.com/736x/bb/95/bc/bb95bc1086d690e9be03b31e18d15a29.jpg'
+    'https://i.pinimg.com/736x/61/ce/06/61ce06a20391e4ff466f0e707298ddc7.jpg',
+    'https://i.pinimg.com/736x/51/0a/1c/510a1cab9b50a5c8e2fbf9e1c264cf70.jpg',
+    'https://i.pinimg.com/1200x/63/bc/5c/63bc5c0d67f201a4292f8fc39f8b10a6.jpg',
+    'https://i.pinimg.com/1200x/10/11/7f/10117f969a0a56e9a872c6a4d2214b13.jpg',
+    'https://i.pinimg.com/1200x/84/74/85/847485d66bf741c8a6cdcc11dacae7a1.jpg'
 ]
 
 # Inicializar bot
@@ -63,12 +59,7 @@ bot = telebot.TeleBot(BOT_TOKEN)
 PROCESSED_CARD_NUMBERS = collections.deque(maxlen=1000)
 
 # Cliente Telethon con SESSION_STRING
-try:
-    client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
-except:
-    from telethon.sessions import StringSession
-    client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
-
+client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
 aiohttp_session = None
 
 # Control de velocidad
@@ -89,7 +80,7 @@ def keep_alive():
         print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] 💓 Heartbeat - Bot online")
 
 # ============================================================
-# FUNCIONES
+# FUNCIONES DE ENMASCARAMIENTO
 # ============================================================
 def process_card_masking(card_info: str, match: re.Match, mask_type: int):
     processed_card = ""
@@ -125,19 +116,32 @@ def process_card_masking(card_info: str, match: re.Match, mask_type: int):
     
     return processed_card, expiration_month, expiration_year
 
+def extract_approved_cards(text: str):
+    """Extrae todas las tarjetas que tengan 'Approved' en el texto"""
+    approved_cards = []
+    # Buscar líneas que contengan "Approved" y tengan formato de tarjeta
+    lines = text.split('\n')
+    for line in lines:
+        if 'Approved' in line or '✅' in line:
+            # Buscar formato de tarjeta en la línea
+            card_match = re.search(r'(\d{14,16})\|(\d{1,2})\|(\d{2,4})\|(\d{3,4})', line)
+            if card_match:
+                approved_cards.append(card_match.group(0))
+    return approved_cards
+
 # ============================================================
 # COMANDOS DE TELEBOT
 # ============================================================
 @bot.message_handler(commands=['start'])
 def handle_start(message):
     bot.reply_to(message, 
-        "🤖 BOT ACTIVADO EN RAILWAY!\n\n"
-        "✅ Online 24/7\n"
+        "🤖 CHERRY'S SCRAPPER ACTIVADO!\n\n"
+        "✅ Online 24/7 en Railway\n"
         "📌 Escucho mensajes con formato:\n"
         "`NUMERO|MES|AÑO|CVV`\n\n"
         "📌 Ejemplo:\n"
         "`4532015112830366|12|26|123`\n\n"
-        "📌 Agregame a tus grupos y capturaré las CCs"
+        "📌 Agregame a tus grupos y capturaré las CCs con STATUS Approved"
     )
 
 @bot.message_handler(commands=['status'])
@@ -153,16 +157,6 @@ def handle_status(message):
         "=" * 30
     )
     bot.reply_to(message, status_msg)
-
-@bot.message_handler(commands=['test'])
-def handle_test(message):
-    """Genera una tarjeta de prueba"""
-    test_card = f"4532015112830366|{random.randint(1,12):02d}|{random.randint(24,30)}|{random.randint(100,999)}"
-    bot.reply_to(message, 
-        f"🧪 TARJETA DE PRUEBA:\n\n"
-        f"`{test_card}`\n\n"
-        f"📌 Envía esto al canal para probar"
-    )
 
 # ============================================================
 # MANEJADOR DE EVENTOS DE TELETHON
@@ -233,20 +227,19 @@ async def handler(event):
     extra2, exp2_m, exp2_y = process_card_masking(card_info, match, 2)
     extra3, exp3_m, exp3_y = process_card_masking(card_info, match, 3)
 
-    # Fecha scam
-    day_scam = str(random.randint(1, 28)).zfill(2)
-    try:
-        year_int = int(years)
-        year_full = 2000 + year_int if year_int < 100 else year_int
-    except:
-        year_full = 2026
-    scam_date = f"{day_scam} - {mes} - {year_full}"
+    # ============================================================
+    # 📅 SCAM DATE = FECHA REAL DE HOY
+    # ============================================================
+    now = datetime.datetime.now()
+    scam_date = f"{now.day:02d} - {now.month:02d} - {now.year}"
 
-    # Construir mensaje
+    # ============================================================
+    # 📝 CONSTRUIR MENSAJE CON PLANTILLA ACTUALIZADA
+    # ============================================================
     custom_message = f"""✸  𝗖𝗛𝗘𝗥𝗥𝗬'𝗦 𝗦𝗖𝗥𝗔𝗣𝗣𝗘𝗥.  —  [#{cc[:6]}]
 
  ✿   𝗖𝗖  →  {card_info}
- ✿    𝗦𝗧𝗔𝗧𝗨𝗦  →  Approved.!! ✅
+ ✿    𝗦𝗧𝗔𝗧𝗨𝗦  →  Approved ✅
  ✿    𝗦𝗖𝗔𝗠 𝗗𝗔𝗧𝗘  →  {scam_date}
 
 ︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶
@@ -271,7 +264,7 @@ async def handler(event):
 
     image_url = random.choice(images_url)
 
-    print(f"📤 Publicando tarjeta en el canal...")
+    print(f"📤 Publicando tarjeta {cc} con STATUS Approved ✅")
 
     # Publicar en el canal
     try:
@@ -306,7 +299,7 @@ async def main():
     last_publication_time = time.monotonic()
 
     print("\n" + "=" * 60)
-    print("🔄 INICIANDO CLIENTE TELETHON CON SESSION_STRING...")
+    print("🔄 INICIANDO CHERRY'S SCRAPPER CON SESSION_STRING...")
     print("=" * 60)
 
     # Iniciar el bot de Telebot en un hilo separado
@@ -335,13 +328,17 @@ async def main():
         print(f"👤 Conectado como: {me.first_name} (@{me.username})")
         
         print("👂 Escuchando mensajes en todos los chats...")
+        print("📌 Buscando tarjetas con formato: CC|MM|YY|CVV")
+        print("📌 Todas las tarjetas se publicarán con STATUS Approved ✅")
         print("=" * 60)
         
         # Enviar mensaje de inicio al canal
         try:
             await client.send_message(
                 CHANNEL_ID, 
-                "✅ BOT ONLINE EN RAILWAY!\nHora: " + datetime.datetime.now().strftime("%H:%M:%S")
+                "✅ CHERRY'S SCRAPPER ONLINE!\n"
+                f"📅 Fecha: {datetime.datetime.now().strftime('%d - %m - %Y')}\n"
+                "📌 Capturando tarjetas con STATUS Approved ✅"
             )
             print(f"✅ Mensaje de inicio enviado al canal {CHANNEL_ID}")
         except Exception as e:
@@ -372,7 +369,7 @@ async def main():
             print("Sesión aiohttp cerrada.")
 
 if __name__ == '__main__':
-    print("🚀 BOT INICIADO - MANTENIENDO ONLINE...")
+    print("🚀 CHERRY'S SCRAPPER INICIADO - MANTENIENDO ONLINE...")
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
