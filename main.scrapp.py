@@ -45,11 +45,11 @@ if not API_ID or not API_HASH or not BOT_TOKEN or not CHANNEL_ID or not SESSION_
 # CONFIGURACIÓN
 # ============================================================
 images_url = [
-    'https://i.pinimg.com/736x/61/ce/06/61ce06a20391e4ff466f0e707298ddc7.jpg',
-    'https://i.pinimg.com/736x/51/0a/1c/510a1cab9b50a5c8e2fbf9e1c264cf70.jpg',
-    'https://i.pinimg.com/1200x/63/bc/5c/63bc5c0d67f201a4292f8fc39f8b10a6.jpg',
-    'https://i.pinimg.com/1200x/10/11/7f/10117f969a0a56e9a872c6a4d2214b13.jpg',
-    'https://i.pinimg.com/1200x/84/74/85/847485d66bf741c8a6cdcc11dacae7a1.jpg'
+    'https://i.pinimg.com/736x/4c/e0/6f/4ce06fcebb0a04d909aa1576ec95873f.jpg',
+    'https://i.pinimg.com/736x/77/5c/cf/775ccf064684a7ea0f886b4a47fd23aa.jpg',
+    'https://i.pinimg.com/736x/06/55/9b/06559b97ced10e030c88b4028890f7d9.jpg',
+    'https://i.pinimg.com/736x/b9/03/8f/b9038fc97d38e0641750a6cad77dc1f8.jpg',
+    'https://i.pinimg.com/736x/bb/95/bc/bb95bc1086d690e9be03b31e18d15a29.jpg'
 ]
 
 # Inicializar bot
@@ -116,19 +116,6 @@ def process_card_masking(card_info: str, match: re.Match, mask_type: int):
     
     return processed_card, expiration_month, expiration_year
 
-def extract_approved_cards(text: str):
-    """Extrae todas las tarjetas que tengan 'Approved' en el texto"""
-    approved_cards = []
-    # Buscar líneas que contengan "Approved" y tengan formato de tarjeta
-    lines = text.split('\n')
-    for line in lines:
-        if 'Approved' in line or '✅' in line:
-            # Buscar formato de tarjeta en la línea
-            card_match = re.search(r'(\d{14,16})\|(\d{1,2})\|(\d{2,4})\|(\d{3,4})', line)
-            if card_match:
-                approved_cards.append(card_match.group(0))
-    return approved_cards
-
 # ============================================================
 # COMANDOS DE TELEBOT
 # ============================================================
@@ -141,7 +128,7 @@ def handle_start(message):
         "`NUMERO|MES|AÑO|CVV`\n\n"
         "📌 Ejemplo:\n"
         "`4532015112830366|12|26|123`\n\n"
-        "📌 Agregame a tus grupos y capturaré las CCs con STATUS Approved"
+        "📌 Agregame a tus grupos y capturaré las CCs con STATUS Approved ✅"
     )
 
 @bot.message_handler(commands=['status'])
@@ -234,11 +221,11 @@ async def handler(event):
     scam_date = f"{now.day:02d} - {now.month:02d} - {now.year}"
 
     # ============================================================
-    # 📝 CONSTRUIR MENSAJE CON PLANTILLA ACTUALIZADA
+    # 📝 CONSTRUIR MENSAJE CON FORMATO MONO PARA TODAS LAS CCS
     # ============================================================
-    custom_message = f"""✸  𝗖𝗛𝗘𝗥𝗥𝗬'𝗦 𝗦𝗖𝗥𝗔𝗣𝗣𝗘𝗥.  —  [#B{cc[:6]}]
+    custom_message = f"""✸  𝗖𝗛𝗘𝗥𝗥𝗬'𝗦 𝗦𝗖𝗥𝗔𝗣𝗣𝗘𝗥.  —  [#{cc[:6]}]
 
- ✿   𝗖𝗖  →  {card_info}
+ ✿   𝗖𝗖  →  <code>{card_info}</code>
  ✿    𝗦𝗧𝗔𝗧𝗨𝗦  →  Approved ✅
  ✿    𝗦𝗖𝗔𝗠 𝗗𝗔𝗧𝗘  →  {scam_date}
 
@@ -250,9 +237,9 @@ async def handler(event):
 ︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶︶
 ⠀۫ ︵‌ ⁺　⠀𝖣𝖠𝖳𝖠 𝖡𝖠𝖲𝖤 𝖤𝖷𝖳𝖱𝖠𝖲
 
-⇢  {extra1}|{exp1_m}|{exp1_y}|rnd
-⇢  {extra2}|{exp2_m}|{exp2_y}|rnd
-⇢  {extra3}|{exp3_m}|{exp3_y}|rnd
+<code>⇢  {extra1}|{exp1_m}|{exp1_y}|rnd</code>
+<code>⇢  {extra2}|{exp2_m}|{exp2_y}|rnd</code>
+<code>⇢  {extra3}|{exp3_m}|{exp3_y}|rnd</code>
 """
 
     # Botones
@@ -330,6 +317,7 @@ async def main():
         print("👂 Escuchando mensajes en todos los chats...")
         print("📌 Buscando tarjetas con formato: CC|MM|YY|CVV")
         print("📌 Todas las tarjetas se publicarán con STATUS Approved ✅")
+        print("📌 Todas las CCs en formato <code> para copiar fácilmente")
         print("=" * 60)
         
         # Enviar mensaje de inicio al canal
@@ -338,7 +326,8 @@ async def main():
                 CHANNEL_ID, 
                 "✅ CHERRY'S SCRAPPER ONLINE!\n"
                 f"📅 Fecha: {datetime.datetime.now().strftime('%d - %m - %Y')}\n"
-                "📌 Capturando tarjetas con STATUS Approved ✅"
+                "📌 Capturando tarjetas con STATUS Approved ✅\n"
+                "📌 Todas las CCs en formato <code> para copiar"
             )
             print(f"✅ Mensaje de inicio enviado al canal {CHANNEL_ID}")
         except Exception as e:
