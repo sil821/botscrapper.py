@@ -45,11 +45,11 @@ if not API_ID or not API_HASH or not BOT_TOKEN or not CHANNEL_ID or not SESSION_
 # CONFIGURACIÓN
 # ============================================================
 images_url = [
-    'https://i.pinimg.com/736x/4c/e0/6f/4ce06fcebb0a04d909aa1576ec95873f.jpg',
-    'https://i.pinimg.com/736x/77/5c/cf/775ccf064684a7ea0f886b4a47fd23aa.jpg',
-    'https://i.pinimg.com/736x/06/55/9b/06559b97ced10e030c88b4028890f7d9.jpg',
-    'https://i.pinimg.com/736x/b9/03/8f/b9038fc97d38e0641750a6cad77dc1f8.jpg',
-    'https://i.pinimg.com/736x/bb/95/bc/bb95bc1086d690e9be03b31e18d15a29.jpg'
+    'https://i.pinimg.com/736x/15/34/4b/15344bd52a7353aff866e496cbb6ab2f.jpg',
+    'https://i.pinimg.com/1200x/75/80/d4/7580d454a944c95f5a4526ec0e662eb4.jpg',
+    'https://i.pinimg.com/736x/86/6f/8c/866f8c98d3c1fc263b64333e90ee56ba.jpg',
+    'https://i.pinimg.com/736x/b9/97/92/b99792a78c0d9d66ea862d3c7c60a0d2.jpg',
+    'https://i.pinimg.com/1200x/98/e6/80/98e6805133f9769a3418766ac79c887c.jpg'
 ]
 
 # Inicializar bot
