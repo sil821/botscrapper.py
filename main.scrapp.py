@@ -221,9 +221,9 @@ async def handler(event):
     scam_date = f"{now.day:02d} - {now.month:02d} - {now.year}"
 
     # ============================================================
-    # 📝 CONSTRUIR MENSAJE CON FORMATO MONO PARA TODAS LAS CCS
+    # 📝 CONSTRUIR MENSAJE CON [#B] y los 6 primeros números
     # ============================================================
-    custom_message = f"""✸  𝗖𝗛𝗘𝗥𝗥𝗬'𝗦 𝗦𝗖𝗥𝗔𝗣𝗣𝗘𝗥.  —  [#{cc[:6]}]
+    custom_message = f"""✸  𝗖𝗛𝗘𝗥𝗥𝗬'𝗦 𝗦𝗖𝗥𝗔𝗣𝗣𝗘𝗥.  —  [#B{cc[:6]}]
 
  ✿   𝗖𝗖  →  <code>{card_info}</code>
  ✿    𝗦𝗧𝗔𝗧𝗨𝗦  →  Approved ✅
